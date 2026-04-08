@@ -1,0 +1,1624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TeamForge — Skill-Based Team Formation</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet"/>
+<style>
+/*──────────────────────────────────────────────────────
+  TOKENS
+──────────────────────────────────────────────────────*/
+:root{
+  --bg0:  #0a0a0f;
+  --bg1:  #0f0f17;
+  --bg2:  #141420;
+  --bg3:  #1a1a28;
+  --bg4:  #1f1f30;
+  --line: rgba(255,255,255,0.07);
+  --line2:rgba(255,255,255,0.12);
+  --t1:   #f0f0ff;
+  --t2:   #a0a0c0;
+  --t3:   #606080;
+  --vi:   #7c5cfc;      /* violet */
+  --vi2:  #9b7fff;
+  --vi3:  #5b3fd4;
+  --em:   #00e5a0;      /* emerald accent */
+  --em2:  #00c98c;
+  --am:   #f59e0b;      /* amber */
+  --red:  #f43f5e;
+  --blue: #38bdf8;
+  --r:    12px;
+  --r2:   18px;
+  --sh:   0 8px 40px rgba(0,0,0,0.6);
+  --sh2:  0 2px 12px rgba(0,0,0,0.4);
+  --fh:   'Bricolage Grotesque', sans-serif;
+  --fb:   'DM Sans', sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:15px;scroll-behavior:smooth}
+body{background:var(--bg0);color:var(--t1);font-family:var(--fb);font-size:1rem;line-height:1.6;overflow-x:hidden;min-height:100vh}
+::selection{background:rgba(124,92,252,0.35);color:#fff}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:var(--bg0)}
+::-webkit-scrollbar-thumb{background:rgba(124,92,252,0.4);border-radius:3px}
+h1,h2,h3,h4,h5{font-family:var(--fh);font-weight:700;line-height:1.15;letter-spacing:-0.02em}
+a{text-decoration:none;color:inherit}
+button,input,select,textarea{font-family:var(--fb)}
+
+/*──────────────────────────────────────────────────────
+  NOISE OVERLAY
+──────────────────────────────────────────────────────*/
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0.025;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='1'/%3E%3C/svg%3E");
+  background-size:200px 200px;
+}
+
+/*──────────────────────────────────────────────────────
+  PAGE SYSTEM
+──────────────────────────────────────────────────────*/
+.page{display:none;position:relative;z-index:1}
+.page.active{display:flex}
+.view{display:none}
+.view.active{display:block}
+
+/*══════════════════════════════════════════════════════
+  AUTH PAGE
+══════════════════════════════════════════════════════*/
+#auth-page{
+  min-height:100vh;align-items:stretch;
+}
+
+/* LEFT PANEL */
+.auth-left{
+  flex:1;background:var(--bg1);
+  display:flex;flex-direction:column;
+  justify-content:space-between;padding:3rem;
+  position:relative;overflow:hidden;
+}
+.auth-left::before{
+  content:'';position:absolute;width:600px;height:600px;
+  background:radial-gradient(circle,rgba(124,92,252,0.18) 0%,transparent 65%);
+  top:-150px;left:-150px;pointer-events:none;
+}
+.auth-left::after{
+  content:'';position:absolute;width:500px;height:500px;
+  background:radial-gradient(circle,rgba(0,229,160,0.1) 0%,transparent 65%);
+  bottom:-100px;right:-100px;pointer-events:none;
+}
+.auth-logo{
+  display:flex;align-items:center;gap:0.65rem;position:relative;z-index:1;
+}
+.auth-logo-mark{
+  width:36px;height:36px;border-radius:10px;
+  background:linear-gradient(135deg,var(--vi),var(--vi3));
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--fh);font-size:1rem;font-weight:800;color:#fff;
+  box-shadow:0 4px 20px rgba(124,92,252,0.5);
+}
+.auth-logo-text{font-family:var(--fh);font-size:1.1rem;font-weight:700;letter-spacing:-0.5px}
+.auth-logo-text span{color:var(--vi2)}
+
+.auth-hero{position:relative;z-index:1;}
+.auth-hero h1{font-size:clamp(2rem,3.5vw,3rem);line-height:1.1;margin-bottom:1.2rem;color:var(--t1)}
+.auth-hero h1 em{font-style:normal;
+  background:linear-gradient(135deg,var(--vi2) 0%,var(--em) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.auth-hero p{color:var(--t2);font-size:1rem;line-height:1.7;max-width:360px;margin-bottom:2.5rem}
+
+/* Floating preview cards */
+.auth-cards{display:flex;flex-direction:column;gap:0.8rem;max-width:340px}
+.acard{
+  background:var(--bg2);border:1px solid var(--line2);
+  border-radius:var(--r2);padding:1rem 1.2rem;
+  display:flex;align-items:center;gap:1rem;
+  animation:slideUp 0.6s ease backwards;
+}
+.acard:nth-child(1){animation-delay:0.1s}
+.acard:nth-child(2){animation-delay:0.25s}
+.acard:nth-child(3){animation-delay:0.4s}
+@keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.acard-av{
+  width:40px;height:40px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--fh);font-size:0.95rem;font-weight:700;color:#0a0a0f;
+}
+.acard-info{flex:1}
+.acard-name{font-family:var(--fh);font-size:0.88rem;font-weight:600}
+.acard-meta{font-size:0.73rem;color:var(--t3);margin-bottom:0.35rem}
+.acard-pills{display:flex;flex-wrap:wrap;gap:0.25rem}
+.apill{font-size:0.65rem;font-weight:600;padding:0.15rem 0.5rem;border-radius:100px;}
+.apill-v{background:rgba(124,92,252,0.18);color:var(--vi2);border:1px solid rgba(124,92,252,0.3)}
+.apill-e{background:rgba(0,229,160,0.12);color:var(--em);border:1px solid rgba(0,229,160,0.25)}
+.apill-a{background:rgba(245,158,11,0.12);color:var(--am);border:1px solid rgba(245,158,11,0.25)}
+.acard-score{text-align:right}
+.acard-pct{font-family:var(--fh);font-size:1.15rem;font-weight:700;color:var(--em)}
+.acard-lbl{font-size:0.65rem;color:var(--t3);text-transform:uppercase;letter-spacing:0.8px}
+
+.auth-foot{color:var(--t3);font-size:0.78rem;position:relative;z-index:1}
+.auth-foot a{color:var(--vi2);border-bottom:1px solid rgba(155,127,255,0.3)}
+
+/* RIGHT PANEL */
+.auth-right{
+  width:480px;background:var(--bg0);
+  display:flex;align-items:center;justify-content:center;
+  padding:3rem 3.5rem;position:relative;
+}
+.auth-right::before{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(124,92,252,0.04) 0%,transparent 50%);
+}
+.auth-form-wrap{width:100%;max-width:360px;position:relative;z-index:1}
+.auth-tabs{display:flex;background:var(--bg2);border-radius:10px;padding:4px;margin-bottom:2rem;border:1px solid var(--line)}
+.auth-tab{
+  flex:1;padding:0.55rem;border-radius:7px;border:none;cursor:pointer;
+  font-family:var(--fh);font-size:0.85rem;font-weight:600;
+  background:transparent;color:var(--t3);transition:all 0.22s;
+}
+.auth-tab.active{background:var(--vi);color:#fff;box-shadow:0 2px 12px rgba(124,92,252,0.4)}
+
+.auth-form-title{font-size:1.5rem;font-weight:700;margin-bottom:0.4rem}
+.auth-form-sub{color:var(--t2);font-size:0.88rem;margin-bottom:2rem}
+
+.fg{margin-bottom:1.2rem}
+.fg label{display:block;font-size:0.75rem;font-weight:600;text-transform:uppercase;letter-spacing:0.9px;color:var(--t3);margin-bottom:0.45rem}
+.fg input,.fg select{
+  width:100%;background:var(--bg2);
+  border:1.5px solid var(--line2);border-radius:var(--r);
+  padding:0.75rem 1rem;color:var(--t1);font-size:0.9rem;
+  transition:all 0.2s;outline:none;
+}
+.fg input:focus,.fg select:focus{border-color:rgba(124,92,252,0.7);background:var(--bg3);box-shadow:0 0 0 3px rgba(124,92,252,0.12)}
+.fg input::placeholder{color:var(--t3)}
+.fg select option{background:var(--bg2)}
+
+.auth-divider{display:flex;align-items:center;gap:0.8rem;margin:1.2rem 0}
+.auth-divider::before,.auth-divider::after{content:'';flex:1;height:1px;background:var(--line2)}
+.auth-divider span{font-size:0.75rem;color:var(--t3)}
+
+.demo-pills{display:flex;flex-direction:column;gap:0.5rem;margin-bottom:1.2rem}
+.demo-pill{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0.65rem 1rem;background:var(--bg2);border:1px solid var(--line2);
+  border-radius:var(--r);cursor:pointer;transition:all 0.2s;
+}
+.demo-pill:hover{border-color:rgba(124,92,252,0.4);background:var(--bg3)}
+.demo-pill-left{display:flex;align-items:center;gap:0.7rem}
+.demo-av-sm{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--fh);font-size:0.7rem;font-weight:700;color:#0a0a0f}
+.demo-pill-name{font-size:0.82rem;font-weight:500}
+.demo-pill-dept{font-size:0.7rem;color:var(--t3)}
+.demo-arrow{color:var(--t3);font-size:0.75rem}
+
+.btn-auth{
+  width:100%;padding:0.85rem;border-radius:var(--r);border:none;cursor:pointer;
+  font-family:var(--fh);font-size:0.92rem;font-weight:700;letter-spacing:0.2px;
+  background:linear-gradient(135deg,var(--vi),var(--vi3));color:#fff;
+  box-shadow:0 4px 24px rgba(124,92,252,0.45);transition:all 0.22s;
+  position:relative;overflow:hidden;
+}
+.btn-auth::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,0.1),transparent);opacity:0;transition:0.2s}
+.btn-auth:hover{transform:translateY(-1px);box-shadow:0 8px 32px rgba(124,92,252,0.55)}
+.btn-auth:hover::before{opacity:1}
+.btn-auth:active{transform:translateY(0)}
+
+.auth-switch{text-align:center;margin-top:1.2rem;font-size:0.82rem;color:var(--t2)}
+.auth-switch a{color:var(--vi2);cursor:pointer;font-weight:500}
+.auth-switch a:hover{text-decoration:underline}
+
+@media(max-width:900px){
+  .auth-left{display:none}
+  .auth-right{width:100%;padding:2rem 1.5rem}
+}
+
+/*══════════════════════════════════════════════════════
+  DASHBOARD
+══════════════════════════════════════════════════════*/
+#dash-page{min-height:100vh;align-items:stretch}
+
+/* SIDEBAR */
+.sidebar{
+  width:240px;background:var(--bg1);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;
+  z-index:50;transition:transform 0.3s;
+  overflow-y:auto;
+}
+.sidebar-logo{
+  padding:1.4rem 1.4rem 1rem;
+  display:flex;align-items:center;gap:0.6rem;border-bottom:1px solid var(--line);
+  margin-bottom:0.5rem;
+}
+.sb-logo-mark{
+  width:32px;height:32px;border-radius:8px;flex-shrink:0;
+  background:linear-gradient(135deg,var(--vi),var(--vi3));
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--fh);font-size:0.85rem;font-weight:800;color:#fff;
+  box-shadow:0 3px 12px rgba(124,92,252,0.45);
+}
+.sb-name{font-family:var(--fh);font-size:1rem;font-weight:700;letter-spacing:-0.3px}
+.sb-name span{color:var(--vi2)}
+
+.sidebar-section{padding:0.5rem 1rem;margin-bottom:0.25rem}
+.sidebar-section-label{font-size:0.67rem;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--t3);margin-bottom:0.35rem;padding:0 0.4rem}
+.nav-item{
+  display:flex;align-items:center;gap:0.75rem;
+  padding:0.6rem 0.8rem;border-radius:9px;cursor:pointer;
+  transition:all 0.18s;color:var(--t2);font-size:0.87rem;font-weight:500;
+  border:1px solid transparent;margin-bottom:2px;
+}
+.nav-item:hover{background:var(--bg3);color:var(--t1)}
+.nav-item.active{background:rgba(124,92,252,0.15);color:var(--vi2);border-color:rgba(124,92,252,0.2)}
+.nav-item .ni-icon{width:18px;height:18px;display:flex;align-items:center;justify-content:center;font-size:0.9rem;flex-shrink:0}
+.nav-item .ni-badge{margin-left:auto;background:var(--vi);color:#fff;font-size:0.62rem;font-weight:700;padding:0.1rem 0.45rem;border-radius:100px}
+
+.sidebar-footer{margin-top:auto;padding:1rem;border-top:1px solid var(--line)}
+.user-chip{
+  display:flex;align-items:center;gap:0.7rem;padding:0.6rem 0.7rem;
+  background:var(--bg2);border-radius:10px;border:1px solid var(--line2);cursor:pointer;
+  transition:0.2s;
+}
+.user-chip:hover{border-color:rgba(124,92,252,0.3)}
+.uc-av{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--fh);font-size:0.8rem;font-weight:700;color:#0a0a0f;flex-shrink:0}
+.uc-info{flex:1;min-width:0}
+.uc-name{font-size:0.82rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uc-role{font-size:0.7rem;color:var(--t3)}
+.uc-logout{font-size:0.75rem;color:var(--t3);cursor:pointer;padding:2px 6px;border-radius:5px;transition:0.2s}
+.uc-logout:hover{background:rgba(244,63,94,0.15);color:var(--red)}
+
+/* MAIN */
+.dash-main{margin-left:240px;flex:1;display:flex;flex-direction:column;min-height:100vh}
+
+/* TOPBAR */
+.topbar{
+  height:58px;background:rgba(10,10,15,0.8);backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--line);padding:0 2rem;
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:40;
+}
+.topbar-left{display:flex;align-items:center;gap:0.5rem}
+.breadcrumb{font-size:0.82rem;color:var(--t3)}
+.breadcrumb span{color:var(--t1);font-weight:500}
+.topbar-right{display:flex;align-items:center;gap:0.75rem}
+.tb-search{
+  display:flex;align-items:center;gap:0.6rem;
+  background:var(--bg2);border:1px solid var(--line2);border-radius:8px;
+  padding:0.4rem 0.85rem;font-size:0.82rem;color:var(--t3);cursor:text;
+  transition:0.2s;
+}
+.tb-search:hover{border-color:rgba(124,92,252,0.35)}
+.tb-icon-btn{
+  width:34px;height:34px;border-radius:8px;background:var(--bg2);
+  border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;color:var(--t2);font-size:0.9rem;transition:0.2s;
+}
+.tb-icon-btn:hover{border-color:rgba(124,92,252,0.4);color:var(--vi2)}
+.notif-dot{position:relative}
+.notif-dot::after{content:'';position:absolute;top:5px;right:5px;width:7px;height:7px;background:var(--vi);border-radius:50%;border:2px solid var(--bg0)}
+
+.mob-menu-btn{display:none;cursor:pointer;color:var(--t2);font-size:1.3rem;padding:4px}
+
+/* CONTENT */
+.dash-content{padding:2rem;flex:1}
+
+/* ── VIEWS ── */
+.view-header{margin-bottom:2rem}
+.view-header h2{font-size:clamp(1.4rem,2.5vw,1.9rem);margin-bottom:0.3rem}
+.view-header p{color:var(--t2);font-size:0.9rem}
+.view-header-row{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:1rem}
+
+/* CARDS */
+.card{background:var(--bg1);border:1px solid var(--line);border-radius:var(--r2);padding:1.5rem;transition:all 0.22s}
+.card:hover{border-color:var(--line2);box-shadow:var(--sh2)}
+.card-sm{background:var(--bg1);border:1px solid var(--line);border-radius:var(--r);padding:1.1rem 1.3rem;transition:all 0.22s}
+.card-sm:hover{border-color:var(--line2)}
+
+/* STAT CARDS */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1.2rem;margin-bottom:2rem}
+@media(max-width:1100px){.stats-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:540px){.stats-grid{grid-template-columns:1fr}}
+.stat-card{
+  background:var(--bg1);border:1px solid var(--line);border-radius:var(--r2);
+  padding:1.3rem 1.5rem;transition:all 0.22s;position:relative;overflow:hidden;
+}
+.stat-card::before{content:'';position:absolute;top:0;right:0;width:80px;height:80px;border-radius:0 var(--r2) 0 80px;opacity:0.08}
+.stat-card.s-vi::before{background:var(--vi)}
+.stat-card.s-em::before{background:var(--em)}
+.stat-card.s-am::before{background:var(--am)}
+.stat-card.s-bl::before{background:var(--blue)}
+.stat-card:hover{border-color:var(--line2);transform:translateY(-2px);box-shadow:var(--sh2)}
+.sc-icon{font-size:1.4rem;margin-bottom:0.8rem}
+.sc-val{font-family:var(--fh);font-size:2rem;font-weight:800;line-height:1;margin-bottom:0.25rem}
+.sc-val.vi{color:var(--vi2)} .sc-val.em{color:var(--em)} .sc-val.am{color:var(--am)} .sc-val.bl{color:var(--blue)}
+.sc-label{font-size:0.78rem;color:var(--t3);text-transform:uppercase;letter-spacing:0.8px}
+.sc-trend{font-size:0.75rem;color:var(--em);margin-top:0.4rem;font-weight:500}
+
+/* GRID LAYOUTS */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}
+.three-col{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2rem}
+.g-2-1{display:grid;grid-template-columns:2fr 1fr;gap:1.5rem}
+@media(max-width:960px){.two-col,.g-2-1{grid-template-columns:1fr}}
+@media(max-width:760px){.three-col{grid-template-columns:1fr 1fr}}
+@media(max-width:500px){.three-col{grid-template-columns:1fr}}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:0.45rem;padding:0.6rem 1.25rem;border-radius:9px;border:none;cursor:pointer;font-family:var(--fh);font-size:0.85rem;font-weight:600;transition:all 0.2s;letter-spacing:0.1px}
+.btn-vi{background:linear-gradient(135deg,var(--vi),var(--vi3));color:#fff;box-shadow:0 3px 16px rgba(124,92,252,0.35)}
+.btn-vi:hover{transform:translateY(-1px);box-shadow:0 6px 24px rgba(124,92,252,0.5)}
+.btn-em{background:rgba(0,229,160,0.15);color:var(--em);border:1px solid rgba(0,229,160,0.3)}
+.btn-em:hover{background:rgba(0,229,160,0.22)}
+.btn-ghost{background:var(--bg2);color:var(--t2);border:1px solid var(--line2)}
+.btn-ghost:hover{background:var(--bg3);color:var(--t1);border-color:var(--line2)}
+.btn-red{background:rgba(244,63,94,0.12);color:var(--red);border:1px solid rgba(244,63,94,0.25)}
+.btn-red:hover{background:rgba(244,63,94,0.2)}
+.btn-sm{padding:0.45rem 0.9rem;font-size:0.78rem}
+.btn-lg{padding:0.8rem 1.8rem;font-size:0.95rem}
+
+/* FORM ELEMENTS */
+.form-row{display:grid;gap:1.1rem;margin-bottom:1.1rem}
+.form-row.cols-2{grid-template-columns:1fr 1fr}
+@media(max-width:540px){.form-row.cols-2{grid-template-columns:1fr}}
+.fld label{display:block;font-size:0.75rem;font-weight:600;text-transform:uppercase;letter-spacing:0.8px;color:var(--t3);margin-bottom:0.4rem}
+.fld input,.fld select{width:100%;background:var(--bg2);border:1.5px solid var(--line2);border-radius:10px;padding:0.7rem 0.95rem;color:var(--t1);font-size:0.9rem;outline:none;transition:all 0.2s}
+.fld input:focus,.fld select:focus{border-color:rgba(124,92,252,0.6);background:var(--bg3);box-shadow:0 0 0 3px rgba(124,92,252,0.1)}
+.fld input::placeholder{color:var(--t3)}
+.fld select option{background:var(--bg2)}
+
+/* SKILL CHECKBOXES */
+.skills-check-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:0.5rem}
+@media(max-width:540px){.skills-check-grid{grid-template-columns:1fr}}
+.scb{
+  display:flex;align-items:center;gap:0.65rem;padding:0.6rem 0.85rem;
+  border-radius:9px;border:1.5px solid var(--line);cursor:pointer;
+  font-size:0.84rem;font-weight:500;color:var(--t2);transition:all 0.18s;
+  user-select:none;
+}
+.scb:hover{background:var(--bg3);border-color:var(--line2);color:var(--t1)}
+.scb.checked{background:rgba(124,92,252,0.12);border-color:rgba(124,92,252,0.4);color:var(--vi2)}
+.scb input{accent-color:var(--vi);width:14px;height:14px;cursor:pointer}
+
+/* MATCH CARDS */
+.match-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2rem;margin-top:1.2rem}
+@media(max-width:960px){.match-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:540px){.match-grid{grid-template-columns:1fr}}
+.mcard{
+  background:var(--bg1);border:1.5px solid var(--line);border-radius:var(--r2);
+  padding:1.4rem;position:relative;overflow:hidden;transition:all 0.25s;
+}
+.mcard:hover{transform:translateY(-3px);box-shadow:0 12px 40px rgba(0,0,0,0.5)}
+.mcard.top1{border-color:rgba(0,229,160,0.3);background:linear-gradient(145deg,rgba(0,229,160,0.04),var(--bg1))}
+.mcard.top2{border-color:rgba(124,92,252,0.3)}
+.mcard.top3{border-color:rgba(56,189,248,0.25)}
+.mc-rank{position:absolute;top:1rem;right:1rem;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--fh);font-size:0.72rem;font-weight:800}
+.mc-r1{background:linear-gradient(135deg,var(--em),var(--em2));color:#0a0a0f}
+.mc-r2{background:linear-gradient(135deg,var(--vi),var(--vi3));color:#fff}
+.mc-r3{background:linear-gradient(135deg,var(--blue),#0ea5e9);color:#fff}
+.mc-av{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--fh);font-size:1.1rem;font-weight:700;color:#0a0a0f;margin-bottom:0.75rem}
+.mc-name{font-family:var(--fh);font-size:1rem;font-weight:700;margin-bottom:0.1rem}
+.mc-dept{font-size:0.76rem;color:var(--t3);margin-bottom:0.8rem}
+.mc-pct{font-family:var(--fh);font-size:2rem;font-weight:800;line-height:1;margin-bottom:0.3rem}
+.mc-bar{height:5px;background:rgba(255,255,255,0.06);border-radius:10px;overflow:hidden;margin-bottom:0.9rem}
+.mc-fill{height:100%;border-radius:10px;transition:width 1.2s cubic-bezier(0.4,0,0.2,1)}
+.mf-1{background:linear-gradient(90deg,var(--em),var(--em2))}
+.mf-2{background:linear-gradient(90deg,var(--vi2),var(--vi3))}
+.mf-3{background:linear-gradient(90deg,var(--blue),#0ea5e9)}
+.mc-tags{display:flex;flex-wrap:wrap;gap:0.3rem;margin-top:0.5rem}
+.mc-label{font-size:0.68rem;text-transform:uppercase;letter-spacing:0.9px;color:var(--t3);margin-bottom:0.35rem;margin-top:0.65rem}
+.tag-sm{font-size:0.67rem;font-weight:600;padding:0.18rem 0.55rem;border-radius:100px}
+.tg-v{background:rgba(124,92,252,0.15);color:var(--vi2);border:1px solid rgba(124,92,252,0.25)}
+.tg-e{background:rgba(0,229,160,0.1);color:var(--em);border:1px solid rgba(0,229,160,0.22)}
+.tg-a{background:rgba(245,158,11,0.1);color:var(--am);border:1px solid rgba(245,158,11,0.22)}
+.tg-b{background:rgba(56,189,248,0.1);color:var(--blue);border:1px solid rgba(56,189,248,0.22)}
+
+/* PROGRESS BARS */
+.prog-item{margin-bottom:1.1rem}
+.prog-top{display:flex;justify-content:space-between;margin-bottom:0.4rem}
+.prog-name{font-size:0.84rem;font-weight:500;display:flex;align-items:center;gap:0.4rem}
+.prog-val{font-family:var(--fh);font-size:0.82rem;font-weight:700;color:var(--vi2)}
+.prog-bg{height:7px;background:rgba(255,255,255,0.05);border-radius:10px;overflow:hidden}
+.prog-fill{height:100%;border-radius:10px;background:linear-gradient(90deg,var(--vi),var(--em));transition:width 1.3s cubic-bezier(0.4,0,0.2,1)}
+
+/* AVATAR COLORS */
+.av-a{background:linear-gradient(135deg,#7c5cfc,#5b3fd4)}
+.av-b{background:linear-gradient(135deg,#00e5a0,#00c98c)}
+.av-c{background:linear-gradient(135deg,#38bdf8,#0284c7)}
+.av-d{background:linear-gradient(135deg,#f59e0b,#d97706)}
+.av-e{background:linear-gradient(135deg,#f43f5e,#be123c)}
+.av-f{background:linear-gradient(135deg,#a78bfa,#7c3aed)}
+.av-g{background:linear-gradient(135deg,#34d399,#059669)}
+.av-h{background:linear-gradient(135deg,#60a5fa,#2563eb)}
+
+/* TABLE */
+.data-table{width:100%;border-collapse:collapse}
+.data-table th{font-size:0.72rem;text-transform:uppercase;letter-spacing:0.9px;color:var(--t3);font-weight:600;padding:0.6rem 1rem;border-bottom:1px solid var(--line);text-align:left}
+.data-table td{padding:0.75rem 1rem;border-bottom:1px solid var(--line);font-size:0.86rem;vertical-align:middle}
+.data-table tr:last-child td{border-bottom:none}
+.data-table tr:hover td{background:rgba(255,255,255,0.02)}
+
+/* ACTIVITY FEED */
+.activity-item{display:flex;gap:0.9rem;padding:0.85rem 0;border-bottom:1px solid var(--line)}
+.activity-item:last-child{border-bottom:none}
+.ai-icon{width:34px;height:34px;border-radius:9px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:0.9rem}
+.ai-v{background:rgba(124,92,252,0.15);border:1px solid rgba(124,92,252,0.2)}
+.ai-e{background:rgba(0,229,160,0.1);border:1px solid rgba(0,229,160,0.2)}
+.ai-a{background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.2)}
+.ai-b{background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.2)}
+.ai-text{font-size:0.84rem;color:var(--t1);line-height:1.4}
+.ai-text strong{font-weight:600}
+.ai-time{font-size:0.72rem;color:var(--t3);margin-top:0.2rem}
+
+/* PROJECT IDEA CARDS */
+.idea-card{background:var(--bg1);border:1px solid var(--line);border-radius:var(--r);padding:1.1rem 1.3rem;transition:all 0.2s;cursor:default}
+.idea-card:hover{border-color:rgba(124,92,252,0.3);transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,0,0,0.4)}
+.ic-title{font-family:var(--fh);font-size:0.88rem;font-weight:700;margin-bottom:0.3rem}
+.ic-desc{font-size:0.77rem;color:var(--t2);line-height:1.5;margin-bottom:0.6rem}
+.ic-footer{display:flex;align-items:center;justify-content:space-between}
+.ic-diff{font-size:0.65rem;font-weight:700;padding:0.18rem 0.55rem;border-radius:100px;text-transform:uppercase;letter-spacing:0.5px}
+.id-e{background:rgba(0,229,160,0.12);color:var(--em);border:1px solid rgba(0,229,160,0.25)}
+.id-m{background:rgba(245,158,11,0.12);color:var(--am);border:1px solid rgba(245,158,11,0.25)}
+.id-h{background:rgba(244,63,94,0.12);color:var(--red);border:1px solid rgba(244,63,94,0.25)}
+.ic-cat{font-size:0.68rem;color:var(--t3)}
+
+/* FILTER TABS */
+.filter-tabs{display:flex;flex-wrap:wrap;gap:0.5rem;margin-bottom:1.8rem}
+.ftab{padding:0.4rem 0.9rem;border-radius:100px;font-size:0.78rem;font-weight:600;cursor:pointer;border:1.5px solid var(--line);color:var(--t3);background:transparent;transition:0.2s}
+.ftab:hover{border-color:rgba(124,92,252,0.4);color:var(--vi2)}
+.ftab.active{background:rgba(124,92,252,0.15);border-color:rgba(124,92,252,0.5);color:var(--vi2)}
+
+/* PROFILE CARD */
+.profile-hero{
+  background:linear-gradient(135deg,rgba(124,92,252,0.1),rgba(0,229,160,0.04));
+  border:1px solid rgba(124,92,252,0.2);border-radius:var(--r2);padding:2rem;
+  display:flex;align-items:center;gap:1.5rem;margin-bottom:2rem;flex-wrap:wrap;
+}
+.profile-av-lg{width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--fh);font-size:1.7rem;font-weight:800;color:#0a0a0f;flex-shrink:0;box-shadow:0 4px 20px rgba(124,92,252,0.4)}
+.profile-info h3{font-size:1.4rem;font-weight:800;margin-bottom:0.2rem}
+.profile-info p{color:var(--t2);font-size:0.88rem;margin-bottom:0.7rem}
+.level-badge{display:inline-flex;align-items:center;gap:0.4rem;padding:0.25rem 0.75rem;border-radius:100px;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.7px}
+.lb-beginner{background:rgba(245,158,11,0.15);color:var(--am);border:1px solid rgba(245,158,11,0.3)}
+.lb-intermediate{background:rgba(56,189,248,0.12);color:var(--blue);border:1px solid rgba(56,189,248,0.28)}
+.lb-advanced{background:rgba(0,229,160,0.12);color:var(--em);border:1px solid rgba(0,229,160,0.28)}
+
+/* TEAM SUGGESTION BOX */
+.team-box{
+  background:linear-gradient(135deg,rgba(0,229,160,0.06),rgba(124,92,252,0.04));
+  border:1.5px solid rgba(0,229,160,0.2);border-radius:var(--r2);padding:1.6rem;margin-top:2rem;
+}
+.team-members-row{display:flex;flex-wrap:wrap;gap:0.8rem;margin-top:1rem}
+.tm-chip{display:flex;align-items:center;gap:0.65rem;background:var(--bg2);border:1px solid var(--line2);border-radius:10px;padding:0.65rem 1rem}
+.tm-av{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--fh);font-size:0.8rem;font-weight:700;color:#0a0a0f}
+.tm-name{font-family:var(--fh);font-size:0.82rem;font-weight:600}
+.tm-role{font-size:0.7rem;color:var(--t3)}
+
+/* BADGE / STATUS */
+.badge{display:inline-flex;align-items:center;gap:0.35rem;padding:0.22rem 0.7rem;border-radius:100px;font-size:0.72rem;font-weight:600}
+.badge-vi{background:rgba(124,92,252,0.15);color:var(--vi2);border:1px solid rgba(124,92,252,0.28)}
+.badge-em{background:rgba(0,229,160,0.1);color:var(--em);border:1px solid rgba(0,229,160,0.22)}
+.badge-am{background:rgba(245,158,11,0.12);color:var(--am);border:1px solid rgba(245,158,11,0.25)}
+.badge-dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+
+/* CHIP */
+.ai-chip-top{display:inline-flex;align-items:center;gap:0.5rem;background:rgba(124,92,252,0.12);border:1px solid rgba(124,92,252,0.25);border-radius:100px;padding:0.3rem 0.9rem;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.9px;color:var(--vi2);margin-bottom:1.2rem}
+
+/* TOAST */
+#toast{
+  position:fixed;bottom:1.5rem;right:1.5rem;z-index:9999;
+  background:var(--bg2);border:1px solid rgba(0,229,160,0.35);
+  color:var(--t1);padding:0.85rem 1.4rem;border-radius:var(--r);
+  font-size:0.85rem;font-weight:500;
+  box-shadow:0 8px 32px rgba(0,0,0,0.6),0 0 0 1px rgba(0,229,160,0.1);
+  transform:translateY(80px);opacity:0;transition:all 0.38s cubic-bezier(0.34,1.56,0.64,1);
+  display:flex;align-items:center;gap:0.6rem;max-width:320px;
+}
+#toast.show{transform:translateY(0);opacity:1}
+#toast .toast-icon{font-size:1rem}
+
+/* EMPTY STATE */
+.empty-state{text-align:center;padding:3rem 1rem;color:var(--t3)}
+.es-icon{font-size:2.5rem;margin-bottom:0.8rem;opacity:0.4}
+.es-text{font-size:0.9rem}
+
+/* ANALYTICS RING */
+.ring-container{display:flex;justify-content:center;align-items:center;padding:1.5rem 0}
+.ring-wrap{position:relative;width:120px;height:120px}
+.ring-wrap svg{transform:rotate(-90deg)}
+.ring-label{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring-pct{font-family:var(--fh);font-size:1.5rem;font-weight:800;color:var(--vi2)}
+.ring-sub{font-size:0.65rem;color:var(--t3);text-transform:uppercase;letter-spacing:0.8px}
+
+/* MOBILE */
+.sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:49;backdrop-filter:blur(4px)}
+@media(max-width:860px){
+  .sidebar{transform:translateX(-100%)}
+  .sidebar.mob-open{transform:translateX(0)}
+  .sidebar-overlay.show{display:block}
+  .dash-main{margin-left:0}
+  .mob-menu-btn{display:block}
+  .dash-content{padding:1.2rem}
+}
+
+/* REGISTER STEP INDICATOR */
+.step-indicator{display:flex;gap:0.5rem;align-items:center;margin-bottom:2rem}
+.si-step{display:flex;align-items:center;gap:0.5rem;font-size:0.8rem}
+.si-num{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--fh);font-size:0.75rem;font-weight:700;background:var(--bg3);color:var(--t3);border:1.5px solid var(--line2);transition:0.2s}
+.si-step.done .si-num{background:var(--em);color:#0a0a0f;border-color:var(--em)}
+.si-step.active .si-num{background:var(--vi);color:#fff;border-color:var(--vi);box-shadow:0 0 12px rgba(124,92,252,0.4)}
+.si-line{flex:1;height:1px;background:var(--line2);min-width:20px}
+
+/* FORMULA BOX */
+.formula-box{background:rgba(0,0,0,0.3);border-radius:10px;padding:1.1rem 1.3rem;font-size:0.83rem;line-height:1.9;border:1px solid var(--line2);font-family:'Courier New',monospace;color:var(--vi2)}
+.formula-box .fml-green{color:var(--em)}
+
+/* SCROLL ANIMATION */
+@keyframes fadeInUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+.fade-in{animation:fadeInUp 0.5s ease backwards}
+.fd2{animation-delay:0.1s}.fd3{animation-delay:0.2s}.fd4{animation-delay:0.3s}
+
+/* DIVIDER */
+.hdiv{height:1px;background:var(--line);margin:1.5rem 0}
+
+/* SECTION LABEL */
+.sec-label{font-size:0.68rem;font-weight:700;text-transform:uppercase;letter-spacing:1.3px;color:var(--t3);margin-bottom:0.6rem}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════ AUTH PAGE ══════════════════════ -->
+<div id="auth-page" class="page active">
+  <!-- LEFT -->
+  <div class="auth-left">
+    <div class="auth-logo">
+      <div class="auth-logo-mark">TF</div>
+      <div class="auth-logo-text">Team<span>Forge</span></div>
+    </div>
+
+    <div class="auth-hero">
+      <h1>Build your<br><em>dream team</em><br>with AI.</h1>
+      <p>TeamForge matches students by skill similarity and complementary expertise — so every project starts strong.</p>
+
+      <div class="auth-cards">
+        <div class="acard">
+          <div class="acard-av av-b">RK</div>
+          <div class="acard-info">
+            <div class="acard-name">Rahul Kumar</div>
+            <div class="acard-meta">CSE · 3rd Year · Advanced</div>
+            <div class="acard-pills">
+              <span class="apill apill-v">Python</span>
+              <span class="apill apill-e">ML</span>
+              <span class="apill apill-v">Data Science</span>
+            </div>
+          </div>
+          <div class="acard-score"><div class="acard-pct">92%</div><div class="acard-lbl">Match</div></div>
+        </div>
+        <div class="acard">
+          <div class="acard-av av-d">PS</div>
+          <div class="acard-info">
+            <div class="acard-name">Priya Sharma</div>
+            <div class="acard-meta">IT · 2nd Year · Intermediate</div>
+            <div class="acard-pills">
+              <span class="apill apill-a">Web Dev</span>
+              <span class="apill apill-v">UI/UX</span>
+            </div>
+          </div>
+          <div class="acard-score"><div class="acard-pct">78%</div><div class="acard-lbl">Match</div></div>
+        </div>
+        <div class="acard">
+          <div class="acard-av av-c">AM</div>
+          <div class="acard-info">
+            <div class="acard-name">Arun Mehta</div>
+            <div class="acard-meta">CSE · 4th Year · Advanced</div>
+            <div class="acard-pills">
+              <span class="apill apill-e">Cloud</span>
+              <span class="apill apill-v">Python</span>
+            </div>
+          </div>
+          <div class="acard-score"><div class="acard-pct">65%</div><div class="acard-lbl">Match</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="auth-foot">© 2025 TeamForge · Built for collaborative excellence</div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="auth-right">
+    <div class="auth-form-wrap">
+      <div class="auth-tabs">
+        <button class="auth-tab active" onclick="switchAuthTab('login',this)">Sign In</button>
+        <button class="auth-tab" onclick="switchAuthTab('signup',this)">Create Account</button>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <div id="login-form">
+        <div class="auth-form-title">Welcome back 👋</div>
+        <div class="auth-form-sub">Sign in to your TeamForge account</div>
+
+        <div class="fg">
+          <label>Email address</label>
+          <input type="text" id="login-email" placeholder="you@college.edu" />
+        </div>
+        <div class="fg">
+          <label>Password</label>
+          <input type="password" id="login-pass" placeholder="••••••••" />
+        </div>
+        <button class="btn-auth" onclick="doLogin()">Sign In →</button>
+
+        <div class="auth-divider"><span>or try a demo account</span></div>
+
+        <div class="demo-pills">
+          <div class="demo-pill" onclick="quickLogin('rahul@teamforge.in','demo123','Rahul Kumar')">
+            <div class="demo-pill-left">
+              <div class="demo-av-sm av-b">RK</div>
+              <div><div class="demo-pill-name">Rahul Kumar</div><div class="demo-pill-dept">CSE · Python & ML Expert</div></div>
+            </div>
+            <div class="demo-arrow">→</div>
+          </div>
+          <div class="demo-pill" onclick="quickLogin('priya@teamforge.in','demo123','Priya Sharma')">
+            <div class="demo-pill-left">
+              <div class="demo-av-sm av-d">PS</div>
+              <div><div class="demo-pill-name">Priya Sharma</div><div class="demo-pill-dept">IT · Web Dev & UI/UX</div></div>
+            </div>
+            <div class="demo-arrow">→</div>
+          </div>
+        </div>
+
+        <div class="auth-switch">Don't have an account? <a onclick="switchAuthTab('signup',null)">Create one</a></div>
+      </div>
+
+      <!-- SIGNUP FORM -->
+      <div id="signup-form" style="display:none">
+        <div class="auth-form-title">Join TeamForge ✦</div>
+        <div class="auth-form-sub">Create your free account — no credit card needed</div>
+
+        <div class="fg">
+          <label>Full Name</label>
+          <input type="text" id="su-name" placeholder="Arjun Verma" />
+        </div>
+        <div class="fg">
+          <label>College Email</label>
+          <input type="text" id="su-email" placeholder="arjun@college.edu" />
+        </div>
+        <div class="fg">
+          <label>Password</label>
+          <input type="password" id="su-pass" placeholder="Minimum 6 characters" />
+        </div>
+        <button class="btn-auth" onclick="doSignup()">Create Account →</button>
+        <div class="auth-switch">Already have an account? <a onclick="switchAuthTab('login',null)">Sign in</a></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════ DASHBOARD ══════════════════════ -->
+<div id="dash-page" class="page">
+  <div class="sidebar-overlay" id="sb-overlay" onclick="closeSidebar()"></div>
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="sb-logo-mark">TF</div>
+      <div class="sb-name">Team<span>Forge</span></div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">Platform</div>
+      <div class="nav-item active" onclick="showView('overview',this)">
+        <div class="ni-icon">⊞</div> Overview
+      </div>
+      <div class="nav-item" onclick="showView('register',this)">
+        <div class="ni-icon">＋</div> Register Profile
+      </div>
+      <div class="nav-item" onclick="showView('find',this)">
+        <div class="ni-icon">◎</div> Find Teammates
+        <span class="ni-badge" id="student-badge">8</span>
+      </div>
+      <div class="nav-item" onclick="showView('results',this)">
+        <div class="ni-icon">✦</div> AI Results
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">Explore</div>
+      <div class="nav-item" onclick="showView('ideas',this)">
+        <div class="ni-icon">💡</div> Project Ideas
+      </div>
+      <div class="nav-item" onclick="showView('analytics',this)">
+        <div class="ni-icon">◈</div> Analytics
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-chip" id="user-chip">
+        <div class="uc-av av-b" id="uc-av">RK</div>
+        <div class="uc-info">
+          <div class="uc-name" id="uc-name">Rahul Kumar</div>
+          <div class="uc-role">Registered Student</div>
+        </div>
+        <div class="uc-logout" onclick="doLogout()" title="Sign out">⬡</div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- MAIN -->
+  <div class="dash-main">
+    <!-- TOPBAR -->
+    <div class="topbar">
+      <div class="topbar-left">
+        <span class="mob-menu-btn" onclick="openSidebar()">☰</span>
+        <div class="breadcrumb">TeamForge / <span id="topbar-title">Overview</span></div>
+      </div>
+      <div class="topbar-right">
+        <div class="tb-search"><span>🔍</span> Search students…</div>
+        <div class="tb-icon-btn notif-dot">🔔</div>
+        <div class="tb-icon-btn" onclick="doLogout()">⎋</div>
+      </div>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="dash-content">
+
+      <!-- ── OVERVIEW ── -->
+      <div class="view active" id="view-overview">
+        <div class="view-header view-header-row">
+          <div>
+            <h2 id="welcome-msg">Good morning, Rahul 👋</h2>
+            <p>Here's what's happening on your platform today.</p>
+          </div>
+          <button class="btn btn-vi" onclick="showView('register', document.querySelectorAll('.nav-item')[1])">＋ New Profile</button>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-grid fade-in">
+          <div class="stat-card s-vi">
+            <div class="sc-icon">👥</div>
+            <div class="sc-val vi" id="ov-students">8</div>
+            <div class="sc-label">Registered Students</div>
+            <div class="sc-trend">↑ +2 this week</div>
+          </div>
+          <div class="stat-card s-em">
+            <div class="sc-icon">🤖</div>
+            <div class="sc-val em">92%</div>
+            <div class="sc-label">Avg Match Accuracy</div>
+            <div class="sc-trend">↑ +4% from last run</div>
+          </div>
+          <div class="stat-card s-am">
+            <div class="sc-icon">🏆</div>
+            <div class="sc-val am" id="ov-teams">2</div>
+            <div class="sc-label">Teams Suggested</div>
+            <div class="sc-trend">Based on pool size</div>
+          </div>
+          <div class="stat-card s-bl">
+            <div class="sc-icon">⚡</div>
+            <div class="sc-val bl">10</div>
+            <div class="sc-label">Skills Indexed</div>
+            <div class="sc-trend">Across all profiles</div>
+          </div>
+        </div>
+
+        <div class="two-col fade-in fd2">
+          <!-- Recent Students -->
+          <div class="card">
+            <div class="sec-label" style="margin-bottom:1rem">Recent Registrations</div>
+            <table class="data-table" id="ov-table"></table>
+          </div>
+
+          <!-- Activity Feed -->
+          <div class="card">
+            <div class="sec-label" style="margin-bottom:0.2rem">Activity Feed</div>
+            <div class="activity-item">
+              <div class="ai-icon ai-e">✦</div>
+              <div><div class="ai-text"><strong>Rahul Kumar</strong> matched with Divya Nair at 88%</div><div class="ai-time">2 min ago</div></div>
+            </div>
+            <div class="activity-item">
+              <div class="ai-icon ai-v">＋</div>
+              <div><div class="ai-text"><strong>Meena Pillai</strong> registered a new profile</div><div class="ai-time">14 min ago</div></div>
+            </div>
+            <div class="activity-item">
+              <div class="ai-icon ai-a">💡</div>
+              <div><div class="ai-text">New project idea: <strong>Smart Campus Navigator</strong></div><div class="ai-time">1 hour ago</div></div>
+            </div>
+            <div class="activity-item">
+              <div class="ai-icon ai-b">◎</div>
+              <div><div class="ai-text"><strong>Team Alpha</strong> formed — 4 members, 7 skills</div><div class="ai-time">3 hours ago</div></div>
+            </div>
+            <div class="activity-item">
+              <div class="ai-icon ai-e">🔐</div>
+              <div><div class="ai-text"><strong>Karthik Raj</strong> added Cybersecurity to profile</div><div class="ai-time">Yesterday</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top Skills Quick -->
+        <div class="card fade-in fd3" style="margin-top:1.5rem">
+          <div class="view-header-row" style="margin-bottom:1.2rem">
+            <div class="sec-label" style="margin-bottom:0">Top Skills This Week</div>
+            <button class="btn btn-ghost btn-sm" onclick="showView('analytics', document.querySelectorAll('.nav-item')[5])">View all →</button>
+          </div>
+          <div id="ov-skills"></div>
+        </div>
+      </div>
+
+      <!-- ── REGISTER ── -->
+      <div class="view" id="view-register">
+        <div class="view-header">
+          <h2>Register Student Profile</h2>
+          <p>Add a new student to the matching pool. All fields are required.</p>
+        </div>
+
+        <div class="step-indicator">
+          <div class="si-step active"><div class="si-num">1</div><span style="font-size:0.8rem;color:var(--t2)">Details</span></div>
+          <div class="si-line"></div>
+          <div class="si-step"><div class="si-num">2</div><span style="font-size:0.8rem;color:var(--t2)">Skills</span></div>
+          <div class="si-line"></div>
+          <div class="si-step"><div class="si-num">3</div><span style="font-size:0.8rem;color:var(--t2)">Confirm</span></div>
+        </div>
+
+        <div class="two-col">
+          <!-- Form -->
+          <div class="card">
+            <div class="form-row cols-2">
+              <div class="fld">
+                <label>Full Name</label>
+                <input type="text" id="f-name" placeholder="Arjun Verma" oninput="livePreview()"/>
+              </div>
+              <div class="fld">
+                <label>Department</label>
+                <select id="f-dept" onchange="livePreview()">
+                  <option value="">Select…</option>
+                  <option>Computer Science</option>
+                  <option>Information Technology</option>
+                  <option>Electronics & Comm.</option>
+                  <option>Mechanical Engineering</option>
+                  <option>Business Analytics</option>
+                  <option>Mathematics</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row cols-2">
+              <div class="fld">
+                <label>Year</label>
+                <select id="f-year" onchange="livePreview()">
+                  <option value="">Select…</option>
+                  <option>1st Year</option><option>2nd Year</option>
+                  <option>3rd Year</option><option>4th Year</option>
+                </select>
+              </div>
+              <div class="fld">
+                <label>Skill Level</label>
+                <select id="f-level" onchange="livePreview()">
+                  <option value="">Select…</option>
+                  <option>Beginner</option><option>Intermediate</option><option>Advanced</option>
+                </select>
+              </div>
+            </div>
+            <div class="fld" style="margin-bottom:1.2rem">
+              <label>Skills (select all that apply)</label>
+              <div class="skills-check-grid" id="skills-grid"></div>
+            </div>
+            <button class="btn btn-vi btn-lg" style="width:100%;justify-content:center" onclick="registerProfile()">
+              ✦ Register Profile
+            </button>
+          </div>
+
+          <!-- Preview -->
+          <div>
+            <div class="card" id="profile-preview-card">
+              <div class="sec-label" style="margin-bottom:1rem">Live Preview</div>
+              <div class="profile-hero" style="margin-bottom:1.2rem;padding:1.3rem">
+                <div class="profile-av-lg av-b" id="prev-av">?</div>
+                <div class="profile-info">
+                  <h3 id="prev-name" style="font-size:1.1rem">Your Name</h3>
+                  <p id="prev-meta">Department · Year</p>
+                  <div id="prev-lvl"></div>
+                </div>
+              </div>
+              <div class="sec-label">Selected Skills</div>
+              <div id="prev-pills" style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:0.5rem">
+                <span style="font-size:0.8rem;color:var(--t3)">None selected</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Registered list below -->
+        <div class="card" style="margin-top:1.5rem">
+          <div class="view-header-row" style="margin-bottom:1.2rem">
+            <div class="sec-label" style="margin-bottom:0">All Registered Students (<span id="reg-count">8</span>)</div>
+          </div>
+          <div id="reg-list"></div>
+        </div>
+      </div>
+
+      <!-- ── FIND TEAMMATES ── -->
+      <div class="view" id="view-find">
+        <div class="view-header view-header-row">
+          <div>
+            <h2>Find Teammates</h2>
+            <p>Select a student and run the AI matching engine to discover ideal project partners.</p>
+          </div>
+        </div>
+
+        <div class="ai-chip-top">✦ Jaccard Similarity · Complementary Skill Detection</div>
+
+        <div class="card" style="margin-bottom:1.5rem">
+          <div class="view-header-row" style="margin-bottom:0;align-items:flex-end">
+            <div class="fld" style="flex:1;max-width:320px;margin-bottom:0">
+              <label>Select Student</label>
+              <select id="match-select" style="width:100%;background:var(--bg2);border:1.5px solid var(--line2);border-radius:10px;padding:0.7rem 0.95rem;color:var(--t1);font-size:0.9rem;outline:none">
+                <option value="">— Choose a student —</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:0.6rem;flex-wrap:wrap">
+              <button class="btn btn-vi" onclick="runMatching()">⚡ Run AI Match</button>
+              <button class="btn btn-ghost btn-sm" onclick="clearMatch()">✕ Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="match-output">
+          <div class="empty-state">
+            <div class="es-icon">🤖</div>
+            <div class="es-text">Select a student and click <strong>Run AI Match</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── AI RESULTS ── -->
+      <div class="view" id="view-results">
+        <div class="view-header">
+          <h2>AI Matching Results</h2>
+          <p>Full match breakdown with Jaccard scores, complementary bonuses and team composition.</p>
+        </div>
+        <div id="results-output">
+          <div class="empty-state">
+            <div class="es-icon">📊</div>
+            <div class="es-text">Run a match from <strong>Find Teammates</strong> to see full results here.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PROJECT IDEAS ── -->
+      <div class="view" id="view-ideas">
+        <div class="view-header">
+          <h2>Project Idea Engine</h2>
+          <p>Browse curated project ideas filtered by skill. Sorted by difficulty.</p>
+        </div>
+        <div class="filter-tabs" id="ideas-filter"></div>
+        <div id="ideas-grid"></div>
+      </div>
+
+      <!-- ── ANALYTICS ── -->
+      <div class="view" id="view-analytics">
+        <div class="view-header">
+          <h2>Platform Analytics</h2>
+          <p>Real-time skill distribution, match accuracy, and team insights across all registered students.</p>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card s-vi">
+            <div class="sc-icon">👥</div>
+            <div class="sc-val vi" id="an-students">8</div>
+            <div class="sc-label">Total Students</div>
+          </div>
+          <div class="stat-card s-em">
+            <div class="sc-icon">🧠</div>
+            <div class="sc-val em">92%</div>
+            <div class="sc-label">Match Accuracy</div>
+          </div>
+          <div class="stat-card s-am">
+            <div class="sc-icon">🏆</div>
+            <div class="sc-val am" id="an-teams">2</div>
+            <div class="sc-label">Teams Formed</div>
+          </div>
+          <div class="stat-card s-bl">
+            <div class="sc-icon">📊</div>
+            <div class="sc-val bl">78%</div>
+            <div class="sc-label">Compatibility Score</div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="sec-label" style="margin-bottom:1.2rem">Skill Popularity Index</div>
+            <div id="an-skill-bars"></div>
+          </div>
+          <div>
+            <div class="card" style="margin-bottom:1.2rem">
+              <div class="sec-label" style="margin-bottom:0.5rem">Match Accuracy</div>
+              <div class="ring-container">
+                <div class="ring-wrap">
+                  <svg width="120" height="120" viewBox="0 0 120 120">
+                    <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="10"/>
+                    <circle cx="60" cy="60" r="50" fill="none" stroke="url(#rg1)" stroke-width="10"
+                      stroke-dasharray="314.16" stroke-dashoffset="47.1" stroke-linecap="round"/>
+                    <defs>
+                      <linearGradient id="rg1" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#7c5cfc"/>
+                        <stop offset="100%" stop-color="#00e5a0"/>
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                  <div class="ring-label">
+                    <div class="ring-pct">85%</div>
+                    <div class="ring-sub">Accuracy</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="sec-label" style="margin-bottom:1rem">Department Breakdown</div>
+              <div id="an-dept"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Formula Card -->
+        <div class="card" style="margin-top:1.5rem">
+          <div class="sec-label" style="margin-bottom:0.8rem">AI Matching Formula</div>
+          <div class="formula-box">
+            Jaccard(A, B) &nbsp;= |A ∩ B| / |A ∪ B|<br>
+            Complement(A, B) = |B \ A| / |B|<br>
+            <span class="fml-green">FinalScore = Jaccard × 0.6 + Complement × 0.4</span>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /dash-content -->
+  </div><!-- /dash-main -->
+</div><!-- /dash-page -->
+
+<!-- TOAST -->
+<div id="toast"><span class="toast-icon">✓</span> <span id="toast-msg">Done!</span></div>
+
+<script>
+/*═══════════════════════════════════════════════
+  DATA
+═══════════════════════════════════════════════*/
+const SKILLS = ['Python','Java','C++','Web Development','Machine Learning',
+  'Data Science','UI/UX Design','Android Development','Cloud Computing','Cybersecurity'];
+const SE = {'Python':'🐍','Java':'☕','C++':'⚙️','Web Development':'🌐',
+  'Machine Learning':'🧠','Data Science':'📊','UI/UX Design':'🎨',
+  'Android Development':'📱','Cloud Computing':'☁️','Cybersecurity':'🔐'};
+const AVCLASSES = ['av-a','av-b','av-c','av-d','av-e','av-f','av-g','av-h'];
+const GRADIENTS = [
+  'linear-gradient(135deg,#7c5cfc,#5b3fd4)',
+  'linear-gradient(135deg,#00e5a0,#00c98c)',
+  'linear-gradient(135deg,#38bdf8,#0284c7)',
+  'linear-gradient(135deg,#f59e0b,#d97706)',
+  'linear-gradient(135deg,#f43f5e,#be123c)',
+  'linear-gradient(135deg,#a78bfa,#7c3aed)',
+  'linear-gradient(135deg,#34d399,#059669)',
+  'linear-gradient(135deg,#60a5fa,#2563eb)',
+];
+
+let students = [
+  {id:1,name:'Rahul Kumar',   dept:'Computer Science',       year:'3rd Year',level:'Advanced',     skills:['Python','Machine Learning','Data Science']},
+  {id:2,name:'Priya Sharma',  dept:'Information Technology', year:'2nd Year',level:'Intermediate', skills:['Web Development','UI/UX Design','Java']},
+  {id:3,name:'Arun Mehta',    dept:'Computer Science',       year:'4th Year',level:'Advanced',     skills:['Data Science','Python','Cloud Computing']},
+  {id:4,name:'Sneha Reddy',   dept:'Electronics & Comm.',    year:'3rd Year',level:'Intermediate', skills:['Android Development','Java','C++']},
+  {id:5,name:'Vikram Singh',  dept:'Computer Science',       year:'2nd Year',level:'Beginner',     skills:['Web Development','Python','UI/UX Design']},
+  {id:6,name:'Divya Nair',    dept:'Business Analytics',     year:'3rd Year',level:'Intermediate', skills:['Machine Learning','Data Science','Python']},
+  {id:7,name:'Karthik Raj',   dept:'Information Technology', year:'4th Year',level:'Advanced',     skills:['Cybersecurity','Cloud Computing','Java']},
+  {id:8,name:'Meena Pillai',  dept:'Computer Science',       year:'1st Year',level:'Beginner',     skills:['Web Development','UI/UX Design','Android Development']},
+];
+
+const DEMO_USERS = {
+  'rahul@teamforge.in':  {pass:'demo123',name:'Rahul Kumar'},
+  'priya@teamforge.in':  {pass:'demo123',name:'Priya Sharma'},
+};
+
+let currentUser = null;
+
+const PROJECT_IDEAS = {
+  'Machine Learning':[
+    {title:'Spam Detection System',   desc:'NLP-powered email classifier using Naive Bayes or BERT fine-tuning.',diff:'medium'},
+    {title:'Face Recognition App',    desc:'Real-time facial recognition using OpenCV + deep learning CNN.',diff:'hard'},
+    {title:'Stock Price Predictor',   desc:'LSTM time-series model for market trend forecasting.',diff:'hard'},
+    {title:'Sentiment Analyzer',      desc:'Twitter & review sentiment analysis with interactive dashboard.',diff:'medium'},
+  ],
+  'Web Development':[
+    {title:'College Portal',          desc:'Full-featured student portal — attendance, grades, timetable.',diff:'medium'},
+    {title:'Online Voting System',    desc:'Secure OTP-verified digital election platform.',diff:'medium'},
+    {title:'Food Waste Manager',      desc:'Platform connecting canteens with NGOs to reduce food waste.',diff:'easy'},
+    {title:'Alumni Connect',          desc:'Social network + job board for college graduates.',diff:'hard'},
+  ],
+  'Data Science':[
+    {title:'COVID-19 Dashboard',      desc:'Interactive pandemic trend visualizations with D3.js.',diff:'easy'},
+    {title:'E-commerce Analytics',    desc:'Customer churn prediction and purchase behaviour analysis.',diff:'medium'},
+    {title:'Crop Yield Predictor',    desc:'Regression model using climate data for agricultural forecasting.',diff:'medium'},
+  ],
+  'Python':[
+    {title:'Resume Screener',         desc:'NLP pipeline to rank CVs against job descriptions automatically.',diff:'hard'},
+    {title:'Smart Expense Tracker',   desc:'CLI/GUI tracker with budget charts and monthly reports.',diff:'easy'},
+    {title:'Scraping Dashboard',      desc:'Multi-source web scraper feeding a live Streamlit analytics board.',diff:'medium'},
+  ],
+  'Android Development':[
+    {title:'Campus Navigator',        desc:'Indoor/outdoor AR wayfinding map for new students.',diff:'hard'},
+    {title:'Student Health Tracker',  desc:'Period and wellness tracking with reminders and insights.',diff:'medium'},
+    {title:'Canteen Pre-Order',       desc:'Mobile app for pre-ordering meals and skipping queues.',diff:'easy'},
+  ],
+  'UI/UX Design':[
+    {title:'Design System Library',   desc:'Comprehensive component library with dark/light mode and accessibility.',diff:'medium'},
+    {title:'Mental Health App UI',    desc:'Calm, accessible interface design for student wellness.',diff:'easy'},
+    {title:'E-learning Redesign',     desc:'Full UX audit + redesign of an existing learning management system.',diff:'medium'},
+  ],
+  'Cybersecurity':[
+    {title:'Password Analyzer',       desc:'Entropy-based password strength tool with secure suggestions.',diff:'easy'},
+    {title:'Network IDS',             desc:'ML-based intrusion detection system flagging anomalous traffic.',diff:'hard'},
+    {title:'Phishing Detector',       desc:'Browser extension using ML to detect malicious URLs in real-time.',diff:'medium'},
+  ],
+  'Cloud Computing':[
+    {title:'Serverless File Store',   desc:'AWS Lambda + S3 file management system with shareable links.',diff:'medium'},
+    {title:'CI/CD Dashboard',         desc:'Visual pipeline monitor for GitHub Actions deployments.',diff:'hard'},
+    {title:'IoT Data Hub',            desc:'Cloud platform aggregating sensor data with live charts.',diff:'hard'},
+  ],
+};
+
+/*═══════════════════════════════════════════════
+  AUTH
+═══════════════════════════════════════════════*/
+function switchAuthTab(tab, btn){
+  document.getElementById('login-form').style.display  = tab==='login'  ? 'block' : 'none';
+  document.getElementById('signup-form').style.display = tab==='signup' ? 'block' : 'none';
+  document.querySelectorAll('.auth-tab').forEach(t=>t.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  else { const tabs=document.querySelectorAll('.auth-tab'); tabs[tab==='login'?0:1].classList.add('active'); }
+}
+
+function quickLogin(email, pass, name){
+  document.getElementById('login-email').value = email;
+  document.getElementById('login-pass').value  = pass;
+  setTimeout(doLogin, 120);
+}
+
+function doLogin(){
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-pass').value;
+  const u     = DEMO_USERS[email];
+  if(u && u.pass===pass){ enterDash(u.name); return; }
+  // also accept any registered student name as email prefix
+  const name = email.split('@')[0].replace(/\./g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+  if(pass.length>=6){ enterDash(name); return; }
+  toast('⚠ Invalid credentials. Try a demo account.','err');
+}
+
+function doSignup(){
+  const name  = document.getElementById('su-name').value.trim();
+  const email = document.getElementById('su-email').value.trim();
+  const pass  = document.getElementById('su-pass').value;
+  if(!name||!email){ toast('⚠ Please fill all fields','err'); return; }
+  if(pass.length<6){ toast('⚠ Password must be 6+ characters','err'); return; }
+  enterDash(name);
+}
+
+function enterDash(name){
+  currentUser = name;
+  // Update UI
+  const ini = initials(name);
+  document.getElementById('uc-av').textContent   = ini;
+  document.getElementById('uc-name').textContent  = name;
+  document.getElementById('welcome-msg').textContent = 'Good morning, '+name.split(' ')[0]+' 👋';
+  // Show dash
+  document.getElementById('auth-page').classList.remove('active');
+  document.getElementById('dash-page').classList.add('active');
+  document.getElementById('dash-page').style.display = 'flex';
+  initDash();
+  toast('✓ Welcome to TeamForge, '+name.split(' ')[0]+'!');
+}
+
+function doLogout(){
+  currentUser = null;
+  document.getElementById('dash-page').classList.remove('active');
+  document.getElementById('dash-page').style.display = 'none';
+  document.getElementById('auth-page').classList.add('active');
+  document.getElementById('login-email').value='';
+  document.getElementById('login-pass').value='';
+  toast('👋 Signed out successfully');
+}
+
+/*═══════════════════════════════════════════════
+  DASHBOARD INIT
+═══════════════════════════════════════════════*/
+function initDash(){
+  buildSkillCheckboxes();
+  renderRegList();
+  buildMatchSelect();
+  buildIdeasFilter();
+  buildIdeasGrid('All');
+  buildAnalytics();
+  buildOverviewTable();
+  buildOverviewSkills();
+  updateCounts();
+}
+
+/*═══════════════════════════════════════════════
+  VIEW ROUTING
+═══════════════════════════════════════════════*/
+const VIEW_TITLES = {
+  overview:'Overview', register:'Register Profile', find:'Find Teammates',
+  results:'AI Results', ideas:'Project Ideas', analytics:'Analytics'
+};
+function showView(id, navEl){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+id).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  if(navEl) navEl.classList.add('active');
+  document.getElementById('topbar-title').textContent = VIEW_TITLES[id]||id;
+  closeSidebar();
+  if(id==='register') renderRegList();
+  if(id==='analytics') buildAnalytics();
+}
+
+function openSidebar(){
+  document.getElementById('sidebar').classList.add('mob-open');
+  document.getElementById('sb-overlay').classList.add('show');
+}
+function closeSidebar(){
+  document.getElementById('sidebar').classList.remove('mob-open');
+  document.getElementById('sb-overlay').classList.remove('show');
+}
+
+/*═══════════════════════════════════════════════
+  HELPERS
+═══════════════════════════════════════════════*/
+function initials(n){ return n.split(' ').map(w=>w[0]||'').join('').slice(0,2).toUpperCase(); }
+function avClass(i){ return AVCLASSES[i%AVCLASSES.length]; }
+function avStyle(i){ return GRADIENTS[i%GRADIENTS.length]; }
+
+function toast(msg, type){
+  const el  = document.getElementById('toast');
+  const mEl = document.getElementById('toast-msg');
+  mEl.textContent = msg;
+  el.style.borderColor = type==='err' ? 'rgba(244,63,94,0.4)' : 'rgba(0,229,160,0.35)';
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 3500);
+}
+
+function updateCounts(){
+  const n = students.length;
+  document.getElementById('ov-students').textContent = n;
+  document.getElementById('ov-teams').textContent    = Math.floor(n/4);
+  document.getElementById('an-students').textContent = n;
+  document.getElementById('an-teams').textContent    = Math.floor(n/4);
+  document.getElementById('student-badge').textContent = n;
+  document.getElementById('reg-count').textContent   = n;
+}
+
+/*═══════════════════════════════════════════════
+  OVERVIEW TABLE
+═══════════════════════════════════════════════*/
+function buildOverviewTable(){
+  const t = document.getElementById('ov-table');
+  t.innerHTML = `<thead><tr><th>Student</th><th>Department</th><th>Level</th><th>Skills</th></tr></thead>
+  <tbody>${students.slice(-5).reverse().map((s,i)=>`
+    <tr>
+      <td><div style="display:flex;align-items:center;gap:0.65rem">
+        <div style="width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--fh);font-size:0.72rem;font-weight:700;color:#0a0a0f;background:${avStyle(i)};flex-shrink:0">${initials(s.name)}</div>
+        <span style="font-weight:500;font-size:0.85rem">${s.name}</span>
+      </div></td>
+      <td style="color:var(--t2);font-size:0.82rem">${s.dept}</td>
+      <td><span class="badge ${s.level==='Advanced'?'badge-em':s.level==='Intermediate'?'badge-vi':'badge-am'}">${s.level}</span></td>
+      <td style="font-size:0.78rem;color:var(--t3)">${s.skills.slice(0,2).join(', ')}${s.skills.length>2?' +'+( s.skills.length-2):''}</td>
+    </tr>`).join('')}
+  </tbody>`;
+}
+
+function buildOverviewSkills(){
+  const counts={};
+  SKILLS.forEach(s=>counts[s]=0);
+  students.forEach(st=>st.skills.forEach(s=>{ if(counts[s]!==undefined)counts[s]++; }));
+  const top5 = Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const max = top5[0]?.[1]||1;
+  document.getElementById('ov-skills').innerHTML = top5.map(([s,c])=>`
+    <div class="prog-item">
+      <div class="prog-top">
+        <span class="prog-name">${SE[s]||''} ${s}</span>
+        <span class="prog-val">${c} students</span>
+      </div>
+      <div class="prog-bg"><div class="prog-fill" style="width:0" data-w="${Math.round(c/max*100)}"></div></div>
+    </div>`).join('');
+  setTimeout(()=>{ document.querySelectorAll('#ov-skills [data-w]').forEach(b=>b.style.width=b.dataset.w+'%'); }, 100);
+}
+
+/*═══════════════════════════════════════════════
+  REGISTER
+═══════════════════════════════════════════════*/
+function buildSkillCheckboxes(){
+  document.getElementById('skills-grid').innerHTML = SKILLS.map(s=>`
+    <label class="scb" id="scb-${s.replace(/\s/g,'_')}" onclick="this.classList.toggle('checked');livePreview()">
+      <input type="checkbox" value="${s}" id="cb-${s.replace(/\s/g,'_')}" onchange="livePreview()">
+      ${SE[s]} ${s}
+    </label>`).join('');
+}
+
+function getChecked(){
+  return SKILLS.filter(s=>document.getElementById('cb-'+s.replace(/\s/g,'_'))?.checked);
+}
+
+function livePreview(){
+  const name  = document.getElementById('f-name')?.value.trim()||'Your Name';
+  const dept  = document.getElementById('f-dept')?.value||'Department';
+  const year  = document.getElementById('f-year')?.value||'Year';
+  const level = document.getElementById('f-level')?.value||'';
+  const skills= getChecked();
+  const ini   = name.split(' ').map(w=>w[0]||'').join('').slice(0,2).toUpperCase()||'?';
+  if(document.getElementById('prev-av')) document.getElementById('prev-av').textContent = ini;
+  if(document.getElementById('prev-name')) document.getElementById('prev-name').textContent = name;
+  if(document.getElementById('prev-meta')) document.getElementById('prev-meta').textContent = `${dept} · ${year}`;
+  const lvlEl = document.getElementById('prev-lvl');
+  if(lvlEl) lvlEl.innerHTML = level ? `<span class="level-badge lb-${level.toLowerCase()}">${level}</span>` : '';
+  const pp = document.getElementById('prev-pills');
+  if(pp) pp.innerHTML = skills.length
+    ? skills.map(s=>`<span class="tag-sm tg-v">${SE[s]} ${s}</span>`).join('')
+    : '<span style="font-size:0.8rem;color:var(--t3)">None selected</span>';
+}
+
+function registerProfile(){
+  const name  = document.getElementById('f-name').value.trim();
+  const dept  = document.getElementById('f-dept').value;
+  const year  = document.getElementById('f-year').value;
+  const level = document.getElementById('f-level').value;
+  const skills= getChecked();
+  if(!name)   { toast('⚠ Name is required','err'); return; }
+  if(!dept)   { toast('⚠ Select a department','err'); return; }
+  if(!year)   { toast('⚠ Select your year','err'); return; }
+  if(!level)  { toast('⚠ Select skill level','err'); return; }
+  if(!skills.length){ toast('⚠ Select at least one skill','err'); return; }
+
+  students.push({id:Date.now(),name,dept,year,level,skills});
+
+  // Reset
+  document.getElementById('f-name').value='';
+  document.getElementById('f-dept').value='';
+  document.getElementById('f-year').value='';
+  document.getElementById('f-level').value='';
+  SKILLS.forEach(s=>{
+    const cb=document.getElementById('cb-'+s.replace(/\s/g,'_'));
+    const lb=document.getElementById('scb-'+s.replace(/\s/g,'_'));
+    if(cb){cb.checked=false;lb.classList.remove('checked');}
+  });
+  livePreview();
+  renderRegList();
+  buildMatchSelect();
+  buildOverviewTable();
+  buildOverviewSkills();
+  updateCounts();
+  toast('✓ '+name+' registered successfully!');
+}
+
+function renderRegList(){
+  document.getElementById('reg-count').textContent = students.length;
+  document.getElementById('reg-list').innerHTML = students.map((s,i)=>`
+    <div style="display:flex;align-items:center;gap:1rem;padding:0.8rem;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);margin-bottom:0.5rem;transition:0.2s" onmouseover="this.style.borderColor='rgba(124,92,252,0.3)'" onmouseout="this.style.borderColor='var(--line)'">
+      <div style="width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--fh);font-size:0.9rem;font-weight:700;color:#0a0a0f;flex-shrink:0;background:${avStyle(i)}">${initials(s.name)}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-family:var(--fh);font-size:0.9rem;font-weight:600">${s.name}</div>
+        <div style="font-size:0.75rem;color:var(--t3)">${s.dept} · ${s.year} · ${s.level}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.25rem;margin-top:0.35rem">${s.skills.map(sk=>`<span class="tag-sm tg-v">${SE[sk]} ${sk}</span>`).join('')}</div>
+      </div>
+      <span class="badge ${s.level==='Advanced'?'badge-em':s.level==='Intermediate'?'badge-vi':'badge-am'}">${s.level}</span>
+    </div>`).join('');
+}
+
+/*═══════════════════════════════════════════════
+  AI MATCHING
+═══════════════════════════════════════════════*/
+function jaccard(a,b){
+  if(!a.length||!b.length)return 0;
+  const A=new Set(a),B=new Set(b);
+  const inter=[...A].filter(x=>B.has(x)).length;
+  return inter/new Set([...a,...b]).size;
+}
+function complement(a,b){
+  const A=new Set(a);
+  return b.filter(s=>!A.has(s)).length/Math.max(b.length,1);
+}
+function score(a,b){ return Math.round((jaccard(a,b)*0.6+complement(a,b)*0.4)*100); }
+function common(a,b){ return a.filter(s=>b.includes(s)); }
+function comp(a,b){ const A=new Set(a); return b.filter(s=>!A.has(s)); }
+
+function buildMatchSelect(){
+  const sel=document.getElementById('match-select');
+  const prev=sel?.value;
+  if(sel) sel.innerHTML='<option value="">— Choose a student —</option>'+
+    students.map(s=>`<option value="${s.id}">${s.name} — ${s.dept}</option>`).join('');
+  if(prev&&sel) sel.value=prev;
+}
+
+function runMatching(){
+  const id=parseInt(document.getElementById('match-select').value);
+  if(!id){ toast('⚠ Select a student first','err'); return; }
+  const me=students.find(s=>s.id===id);
+  if(!me)return;
+
+  const scored=students.filter(s=>s.id!==id)
+    .map(s=>({...s,sc:score(me.skills,s.skills),cm:common(me.skills,s.skills),cp:comp(me.skills,s.skills)}))
+    .sort((a,b)=>b.sc-a.sc);
+  const top3=scored.slice(0,3);
+
+  renderMatchCards(me,top3);
+  renderFullResults(me,top3,scored);
+  toast('✦ AI matching complete for '+me.name);
+}
+
+function renderMatchCards(me,top3){
+  const RSTYLES=[
+    {mc:'top1',rk:'mc-r1',pct:'color:var(--em)',fill:'mf-1'},
+    {mc:'top2',rk:'mc-r2',pct:'color:var(--vi2)',fill:'mf-2'},
+    {mc:'top3',rk:'mc-r3',pct:'color:var(--blue)',fill:'mf-3'},
+  ];
+  const el=document.getElementById('match-output');
+  if(!top3.length){ el.innerHTML='<div class="empty-state"><div class="es-icon">👤</div><div class="es-text">No other students in the pool yet.</div></div>'; return; }
+
+  el.innerHTML=`
+    <div style="display:flex;align-items:center;gap:0.6rem;margin-bottom:1.2rem;flex-wrap:wrap">
+      <span style="font-size:0.86rem;color:var(--t2)">Matching results for:</span>
+      <span class="badge badge-vi">${me.name}</span>
+      ${me.skills.map(s=>`<span class="tag-sm tg-v">${SE[s]} ${s}</span>`).join('')}
+    </div>
+    <div class="match-grid">
+      ${top3.map((s,i)=>{
+        const r=RSTYLES[i];
+        return `<div class="mcard ${r.mc}">
+          <div class="mc-rank ${r.rk}">#${i+1}</div>
+          <div class="mc-av" style="background:${avStyle(students.findIndex(x=>x.id===s.id))}">${initials(s.name)}</div>
+          <div class="mc-name">${s.name}</div>
+          <div class="mc-dept">${s.dept} · ${s.year}</div>
+          <div class="mc-pct" style="${r.pct}">${s.sc}%</div>
+          <div class="mc-bar"><div class="mc-fill ${r.fill}" style="width:0" data-w="${s.sc}"></div></div>
+          ${s.cm.length?`<div class="mc-label">Shared</div><div class="mc-tags">${s.cm.map(sk=>`<span class="tag-sm tg-v">${SE[sk]} ${sk}</span>`).join('')}</div>`:''}
+          ${s.cp.length?`<div class="mc-label">Complements You</div><div class="mc-tags">${s.cp.map(sk=>`<span class="tag-sm tg-e">${SE[sk]} ${sk}</span>`).join('')}</div>`:''}
+        </div>`;
+      }).join('')}
+    </div>
+    ${buildTeamBox(me,top3)}`;
+
+  setTimeout(()=>{ el.querySelectorAll('[data-w]').forEach(b=>b.style.width=b.dataset.w+'%'); },80);
+}
+
+function buildTeamBox(me,top3){
+  const all=[me,...top3];
+  const allSk=[...new Set(all.flatMap(s=>s.skills))];
+  const avg=Math.round(top3.reduce((a,b)=>a+b.sc,0)/top3.length);
+  return `<div class="team-box">
+    <div class="ai-chip-top" style="margin-bottom:0.8rem">✦ AI Team Suggestion</div>
+    <h3 style="font-family:var(--fh);font-size:1.1rem;font-weight:700;margin-bottom:0.3rem">Suggested Team Composition</h3>
+    <p style="font-size:0.82rem;color:var(--t2);margin-bottom:0.1rem">
+      ${allSk.length} combined skills · Avg compatibility <strong style="color:var(--em)">${avg}%</strong>
+    </p>
+    <div class="team-members-row">
+      ${all.map((s,i)=>`<div class="tm-chip">
+        <div class="tm-av" style="background:${avStyle(i)}">${initials(s.name)}</div>
+        <div><div class="tm-name">${s.name}</div><div class="tm-role">${s.skills.slice(0,2).join(' + ')}</div></div>
+      </div>`).join('')}
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-top:1rem">
+      ${allSk.map(s=>`<span class="tag-sm tg-e">${SE[s]||''} ${s}</span>`).join('')}
+    </div>
+  </div>`;
+}
+
+function renderFullResults(me,top3,allScored){
+  const el=document.getElementById('results-output');
+  const bars=allScored.map(s=>`
+    <div class="prog-item">
+      <div class="prog-top">
+        <span class="prog-name" style="display:flex;align-items:center;gap:0.7rem">
+          <span style="width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--fh);font-size:0.65rem;font-weight:700;color:#0a0a0f;flex-shrink:0;background:${avStyle(students.findIndex(x=>x.id===s.id))}">${initials(s.name)}</span>
+          ${s.name}
+          <span style="font-size:0.75rem;color:var(--t3)">${s.dept}</span>
+        </span>
+        <span class="prog-val">${s.sc}%</span>
+      </div>
+      <div class="prog-bg"><div class="prog-fill" style="width:0;background:${s.sc>=70?'linear-gradient(90deg,var(--em),var(--em2))':s.sc>=45?'linear-gradient(90deg,var(--vi2),var(--vi3))':'linear-gradient(90deg,var(--blue),#0ea5e9)'}" data-w="${s.sc}"></div></div>
+    </div>`).join('');
+
+  el.innerHTML=`
+    <div class="card" style="margin-bottom:1.5rem">
+      <div class="ai-chip-top" style="margin-bottom:1rem">✦ Full Match Report — ${me.name}</div>
+      <p style="font-size:0.82rem;color:var(--t2);margin-bottom:1.5rem">Jaccard Similarity (60%) + Complementary Skill Bonus (40%) · ${allScored.length} comparisons</p>
+      ${bars}
+    </div>
+    <div class="card">
+      <div class="sec-label" style="margin-bottom:0.8rem">Scoring Formula</div>
+      <div class="formula-box">
+        Jaccard(A, B) &nbsp;= |A ∩ B| / |A ∪ B|<br>
+        Complement(A, B) = |B \\ A| / |B|<br>
+        <span class="fml-green">FinalScore = Jaccard × 0.6 + Complement × 0.4</span>
+      </div>
+    </div>`;
+  setTimeout(()=>{ el.querySelectorAll('[data-w]').forEach(b=>b.style.width=b.dataset.w+'%'); },80);
+}
+
+function clearMatch(){
+  document.getElementById('match-select').value='';
+  document.getElementById('match-output').innerHTML='<div class="empty-state"><div class="es-icon">🤖</div><div class="es-text">Select a student and click <strong>Run AI Match</strong></div></div>';
+  document.getElementById('results-output').innerHTML='<div class="empty-state"><div class="es-icon">📊</div><div class="es-text">Run a match from <strong>Find Teammates</strong> to see full results here.</div></div>';
+}
+
+/*═══════════════════════════════════════════════
+  PROJECT IDEAS
+═══════════════════════════════════════════════*/
+const IDEA_CATS=['All',...Object.keys(PROJECT_IDEAS)];
+let ideaFilter='All';
+
+function buildIdeasFilter(){
+  document.getElementById('ideas-filter').innerHTML=IDEA_CATS.map((c,i)=>
+    `<button class="ftab${i===0?' active':''}" onclick="setIdeaFilter(this,'${c}')">${c}</button>`
+  ).join('');
+}
+
+function setIdeaFilter(btn,cat){
+  ideaFilter=cat;
+  document.querySelectorAll('.ftab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  buildIdeasGrid(cat);
+}
+
+function buildIdeasGrid(filter){
+  const cats=filter==='All'?Object.keys(PROJECT_IDEAS):[filter];
+  document.getElementById('ideas-grid').innerHTML=cats.map(cat=>
+    `<div style="margin-bottom:2rem">
+      <div style="font-family:var(--fh);font-size:0.95rem;font-weight:700;color:var(--vi2);margin-bottom:0.9rem;display:flex;align-items:center;gap:0.5rem">
+        ${SE[cat]||'●'} ${cat}
+      </div>
+      <div class="three-col">
+        ${(PROJECT_IDEAS[cat]||[]).map(p=>`
+          <div class="idea-card">
+            <div class="ic-title">${p.title}</div>
+            <div class="ic-desc">${p.desc}</div>
+            <div class="ic-footer">
+              <span class="ic-diff ${p.diff==='easy'?'id-e':p.diff==='hard'?'id-h':'id-m'}">${p.diff.charAt(0).toUpperCase()+p.diff.slice(1)}</span>
+              <span class="ic-cat">${cat}</span>
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>`
+  ).join('');
+}
+
+/*═══════════════════════════════════════════════
+  ANALYTICS
+═══════════════════════════════════════════════*/
+function buildAnalytics(){
+  // Skill bars
+  const counts={};
+  SKILLS.forEach(s=>counts[s]=0);
+  students.forEach(st=>st.skills.forEach(s=>{ if(counts[s]!==undefined)counts[s]++; }));
+  const max=Math.max(...Object.values(counts),1);
+  document.getElementById('an-skill-bars').innerHTML=SKILLS
+    .sort((a,b)=>counts[b]-counts[a])
+    .map(s=>`
+      <div class="prog-item">
+        <div class="prog-top">
+          <span class="prog-name">${SE[s]} ${s}</span>
+          <span class="prog-val">${counts[s]}</span>
+        </div>
+        <div class="prog-bg"><div class="prog-fill" style="width:0" data-w="${Math.round(counts[s]/max*100)}"></div></div>
+      </div>`).join('');
+  setTimeout(()=>{ document.querySelectorAll('#an-skill-bars [data-w]').forEach(b=>b.style.width=b.dataset.w+'%'); },120);
+
+  // Dept
+  const depts={};
+  students.forEach(s=>{ depts[s.dept]=(depts[s.dept]||0)+1; });
+  const dColors=['#7c5cfc','#00e5a0','#38bdf8','#f59e0b','#f43f5e','#a78bfa','#34d399'];
+  document.getElementById('an-dept').innerHTML=Object.entries(depts)
+    .sort((a,b)=>b[1]-a[1])
+    .map(([d,c],i)=>`
+      <div style="display:flex;align-items:center;gap:0.8rem;padding:0.5rem 0;border-bottom:1px solid var(--line)">
+        <div style="width:10px;height:10px;border-radius:3px;flex-shrink:0;background:${dColors[i%dColors.length]}"></div>
+        <div style="flex:1;font-size:0.83rem">${d}</div>
+        <div style="font-family:var(--fh);font-weight:700;font-size:0.83rem;color:var(--vi2)">${c}</div>
+      </div>`).join('');
+  updateCounts();
+}
+
+/*═══════════════════════════════════════════════
+  BOOT
+═══════════════════════════════════════════════*/
+document.addEventListener('DOMContentLoaded',()=>{
+  // Auth page only on load
+  document.getElementById('dash-page').style.display='none';
+});
+</script>
+</body>
+</html>
